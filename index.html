@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lab Virtual 4.0 — RV e Simulação Industrial (Grupo 3)</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --surface: #0f1724;
+      --surface-2: #162235;
+      --border: #223552;
+      --cyan: #00e5ff;
+      --green: #00e676;
+      --amber: #ffb300;
+      --red: #ff335c;
+      --text: #e6f0fa;
+      --muted: #8aa0b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+    .mono { font-family: 'Consolas', 'Courier New', monospace; }
+    .hidden { display: none !important; }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .brand { font-weight: 700; color: var(--cyan); letter-spacing: 0.8px; font-size: 1.05rem; }
+    .progress-wrap { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; color: var(--muted); }
+    .step-dots { display: flex; gap: 6px; }
+    .dot { width: 24px; height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); transition: 0.3s; }
+    .dot.active { background: var(--cyan); border-color: var(--cyan); }
+    .dot.done { background: var(--green); border-color: var(--green); }
+
+    main { flex: 1; max-width: 980px; width: 100%; margin: 0 auto; padding: 24px 18px 48px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    h1 { font-size: 1.7rem; margin-bottom: 8px; }
+    h2 { font-size: 1.3rem; margin-bottom: 10px; color: var(--cyan); }
+    p { color: var(--muted); line-height: 1.55; }
+
+    .badge {
+      display: inline-block; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.8px;
+      padding: 4px 10px; border-radius: 999px; text-transform: uppercase;
+      background: rgba(0, 229, 255, 0.12); color: var(--cyan); border: 1px solid rgba(0, 229, 255, 0.35);
+      margin-bottom: 10px;
+    }
+
+    .sim-box {
+      background: #09101a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin: 18px 0;
+      position: relative;
+    }
+
+    canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 6px;
+      background: #060a10;
+      cursor: crosshair;
+    }
+
+    .controls {
+      display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; align-items: center;
+    }
+
+    button {
+      cursor: pointer; border: none; border-radius: 8px; padding: 11px 18px;
+      font-size: 0.95rem; font-weight: 600; transition: 0.15s ease;
+    }
+    .btn-primary { background: var(--cyan); color: #041019; }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { border-color: var(--cyan); }
+    .btn-success { background: var(--green); color: #04150c; }
+    .btn-amber { background: var(--amber); color: #1a1100; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .status-bar {
+      margin-top: 12px; padding: 12px 14px; border-radius: 8px; font-size: 0.92rem;
+      background: var(--surface-2); border-left: 4px solid var(--cyan);
+    }
+    .status-bar.ok { border-left-color: var(--green); background: rgba(0, 230, 118, 0.1); color: #b9f6ca; }
+    .status-bar.warn { border-left-color: var(--amber); background: rgba(255, 179, 0, 0.1); color: #ffe082; }
+    .status-bar.err { border-left-color: var(--red); background: rgba(255, 51, 92, 0.12); color: #ff8a9e; }
+
+    /* Sliders */
+    .slider-group { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
+    @media (max-width: 640px) { .slider-group { grid-template-columns: 1fr; } }
+    .slider-item label { display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 6px; color: var(--text); }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+
+    /* Painel LOTO */
+    .loto-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 12px; }
+    .loto-item {
+      background: var(--surface-2); border: 2px solid var(--border); border-radius: 10px;
+      padding: 16px; text-align: center; cursor: pointer; transition: 0.2s;
+    }
+    .loto-item:hover { border-color: var(--cyan); transform: translateY(-2px); }
+    .loto-item.done { border-color: var(--green); background: rgba(0, 230, 118, 0.12); }
+    .loto-icon { font-size: 2rem; margin-bottom: 8px; }
+
+    /* Checkpoint Conceitual */
+    .checkpoint {
+      margin-top: 22px; padding-top: 20px; border-top: 1px dashed var(--border);
+      animation: fadeIn 0.35s ease;
+    }
+    .q-options { display: grid; gap: 10px; margin-top: 12px; }
+    .q-opt {
+      text-align: left; background: #0c1420; color: var(--text);
+      border: 1px solid var(--border); padding: 13px 16px; border-radius: 8px; font-weight: 500;
+    }
+    .q-opt:hover:not(:disabled) { border-color: var(--cyan); background: #132136; }
+    .q-opt.correct { border-color: var(--green); background: rgba(0, 230, 118, 0.16); }
+    .q-opt.wrong { border-color: var(--red); background: rgba(255, 51, 92, 0.15); }
+
+    /* Relatório Final */
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 20px 0; }
+    .metric-card {
+      background: #0b1320; border: 1px solid var(--border); border-radius: 10px; padding: 16px; text-align: center;
+    }
+    .metric-val { font-size: 1.8rem; font-weight: 800; color: var(--green); margin: 6px 0; }
+    .metric-lbl { font-size: 0.82rem; color: var(--muted); }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes flashRed { 0%, 100% { background: #09101a; } 50% { background: rgba(255, 51, 92, 0.35); } }
+    .flash-danger { animation: flashRed 0.35s ease 2; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand mono">⚡ LAB VIRTUAL 4.0 // RV & SIMULAÇÃO INDUSTRIAL</div>
+  <div class="progress-wrap">
+    <span id="stepText" class="mono">INÍCIO</span>
+    <div class="step-dots">
+      <div class="dot" id="dot0"></div>
+      <div class="dot" id="dot1"></div>
+      <div class="dot" id="dot2"></div>
+      <div class="dot" id="dot3"></div>
+      <div class="dot" id="dot4"></div>
+      <div class="dot" id="dot5"></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- TELA INICIAL -->
+  <section id="screenIntro" class="card">
+    <span class="badge mono">Grupo 3 • Experiência Interativa (6 Desafios)</span>
+    <h1>Por que a Indústria usa Realidade Virtual e Simulação?</h1>
+    <p style="margin-bottom: 16px;">
+      Em vez de um questionário comum, você vai assumir o papel de <strong>Engenheiro de Automação</strong> em <strong>6 simulações práticas</strong> cobrindo todos os pilares da apresentação. Após cada prática visual, responda ao checkpoint técnico para avançar.
+    </p>
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin: 20px 0;">
+      <div style="background:#0b1320; padding:14px; border-radius:8px; border:1px solid var(--border);">
+        <strong style="color:var(--cyan);">1. Gêmeo Digital (Raio-X)</strong>
+        <p style="font-size:0.85rem; margin-top:4px;">Diagnostique uma falha interna usando transparência e Mapa de Calor.</p>
+      </div>
+      <div style="background:#0b1320; padding:14px; border-radius:8px; border:1px solid var(--border);">
+        <strong style="color:var(--cyan);">2. Gargalo Produtivo</strong>
+        <p style="font-size:0.85rem; margin-top:4px;">Encontre e elimine um gargalo na linha antes de gastar dinheiro.</p>
+      </div>
+      <div style="background:#0b1320; padding:14px; border-radius:8px; border:1px solid var(--border);">
+        <strong style="color:var(--cyan);">3. Ergonomia & DFMA</strong>
+        <p style="font-size:0.85rem; margin-top:4px;">Corrija um projeto virtual para proteger a postura do operador.</p>
+      </div>
+      <div style="background:#0b1320; padding:14px; border-radius:8px; border:1px solid var(--border);">
+        <strong style="color:var(--cyan);">4. Alto Risco (LOTO)</strong>
+        <p style="font-size:0.85rem; margin-top:4px;">Execute o bloqueio seguro de um painel de alta tensão sem risco real.</p>
+      </div>
+      <div style="background:#0b1320; padding:14px; border-radius:8px; border:1px solid var(--border);">
+        <strong style="color:var(--cyan);">5. Time-Travel Debugging</strong>
+        <p style="font-size:0.85rem; margin-top:4px;">Rebobine o histórico do Gêmeo Digital para achar a causa raiz de uma pane.</p>
+      </div>
+      <div style="background:#0b1320; padding:14px; border-radius:8px; border:1px solid var(--border);">
+        <strong style="color:var(--cyan);">6. Layout & Rota AGV</strong>
+        <p style="font-size:0.85rem; margin-top:4px;">Valide o layout fabril para evitar colisões e otimizar o fluxo logístico.</p>
+      </div>
+    </div>
+    <button class="btn-primary" onclick="startLab()">🚀 Iniciar Laboratório Prático</button>
+  </section>
+
+  <!-- MÓDULO 1: MONITORAMENTO, DIAGNÓSTICO E MANUTENÇÃO -->
+  <section id="mod0" class="card hidden">
+    <span class="badge mono">Módulo 1/6 • Monitoramento, Diagnóstico e Manutenção</span>
+    <h2>Desafio: Falha Oculta no Conjunto Motor-Redutor</h2>
+    <p>O redutor da esteira principal apresentou vibração crítica, mas está <strong>fechado</strong>. Ative o <strong>Gêmeo Digital (Raio-X + Mapa de Calor)</strong> para enxergar o interior em tempo real e clique exatamente no componente superaquecido para isolar a falha.</p>
+
+    <div class="sim-box">
+      <canvas id="canvasMotor" width="880" height="290"></canvas>
+      <div class="controls">
+        <button id="btnXray" class="btn-primary" onclick="toggleXray()">🔍 Ativar Gêmeo Digital (Raio-X + Heatmap)</button>
+        <span class="mono" style="font-size:0.85rem; color:var(--muted);" id="motorTele">Telemetria OPC UA: Aguardando visualização espacial...</span>
+      </div>
+      <div id="status0" class="status-bar warn">Modo Tradicional: A carcaça está fechada. Você só vê números piscando sem saber qual peça interna quebrou.</div>
+    </div>
+
+    <div id="check0" class="checkpoint hidden"></div>
+  </section>
+
+  <!-- MÓDULO 2: SIMULAÇÃO DO PROCESSO PRODUTIVO -->
+  <section id="mod1" class="card hidden">
+    <span class="badge mono">Módulo 2/6 • Simulação do Processo Produtivo</span>
+    <h2>Desafio: Gargalo na Linha de Montagem</h2>
+    <p>Observe a simulação da fábrica rodando: as peças passam por <strong>Corte → Solda → Pintura</strong>. Um gargalo está travando a produção. Teste as soluções no simulador antes de investir dinheiro real.</p>
+
+    <div class="sim-box">
+      <canvas id="canvasFactory" width="880" height="260"></canvas>
+      <div class="controls">
+        <button class="btn-secondary" onclick="applyFactoryFix('speed')">⚡ Acelerar Esteira (R$ 15k)</button>
+        <button class="btn-secondary" onclick="applyFactoryFix('paint')">🎨 +1 Cabine de Pintura (R$ 40k)</button>
+        <button class="btn-primary" onclick="applyFactoryFix('weld')">🤖 +1 Robô na Solda (R$ 60k)</button>
+      </div>
+      <div id="status1" class="status-bar err">ALERTA DE GARGALO: Acúmulo crítico de estoque intermediário (WIP) antes da estação de SOLDA!</div>
+    </div>
+
+    <div id="check1" class="checkpoint hidden"></div>
+  </section>
+
+  <!-- MÓDULO 3: PROTOTIPAGEM VIRTUAL, ERGONOMIA E DFMA -->
+  <section id="mod2" class="card hidden">
+    <span class="badge mono">Módulo 3/6 • Prototipagem Virtual, Ergonomia e DFMA</span>
+    <h2>Desafio: Validação Ergonômica Antes da Fabricação</h2>
+    <p>Na prototipagem virtual, o operador precisa apertar um parafuso no painel, mas a postura atual gera <strong>risco de lesão (NR-17)</strong>. Ajuste a altura da bancada e a distância do painel até o esqueleto ficar <strong>100% verde</strong>.</p>
+
+    <div class="sim-box">
+      <canvas id="canvasErgo" width="880" height="280"></canvas>
+      <div class="slider-group">
+        <div class="slider-item">
+          <label><span>Altura da Bancada</span><span id="valHeight" class="mono">45 cm</span></label>
+          <input type="range" id="sliderHeight" min="40" max="130" value="45" oninput="updateErgo()" />
+        </div>
+        <div class="slider-item">
+          <label><span>Distância do Painel (Alcance)</span><span id="valDist" class="mono">85 cm</span></label>
+          <input type="range" id="sliderDist" min="25" max="90" value="85" oninput="updateErgo()" />
+        </div>
+      </div>
+      <div id="status2" class="status-bar err">RISCO ERGONÔMICO ALTO: Coluna curvada e braço hiperestendido. Ajuste o projeto virtual!</div>
+    </div>
+
+    <div id="check2" class="checkpoint hidden"></div>
+  </section>
+
+  <!-- MÓDULO 4: TREINAMENTO DE ALTO RISCO (LOTO) -->
+  <section id="mod3" class="card hidden">
+    <span class="badge mono">Módulo 4/6 • Treinamento de Operadores (Alto Risco)</span>
+    <h2>Desafio: Bloqueio LOTO em Painel de Alta Tensão (13.8 kV)</h2>
+    <p>Você precisa abrir um painel energizado para manutenção. Clique nos procedimentos na <strong>ordem exata de segurança (NR-10)</strong>. Se errar, a RV simula o acidente sem machucar ninguém.</p>
+
+    <div class="sim-box" id="lotoBox">
+      <div class="loto-grid">
+        <div class="loto-item" id="loto-open" onclick="clickLoto('open')">
+          <div class="loto-icon">🚪</div>
+          <strong>Abrir Porta do Painel</strong>
+          <p style="font-size:0.8rem; margin-top:4px;">Acessar barramentos internos</p>
+        </div>
+        <div class="loto-item" id="loto-meter" onclick="clickLoto('meter')">
+          <div class="loto-icon">📟</div>
+          <strong>Testar Ausência de Tensão</strong>
+          <p style="font-size:0.8rem; margin-top:4px;">Confirmar 0V com multímetro</p>
+        </div>
+        <div class="loto-item" id="loto-lock" onclick="clickLoto('lock')">
+          <div class="loto-icon">🔒</div>
+          <strong>Aplicar Cadeado LOTO</strong>
+          <p style="font-size:0.8rem; margin-top:4px;">Bloquear e etiquetar a chave</p>
+        </div>
+        <div class="loto-item" id="loto-switch" onclick="clickLoto('switch')">
+          <div class="loto-icon">🔌</div>
+          <strong>Desligar Chave Geral</strong>
+          <p style="font-size:0.8rem; margin-top:4px;">Seccionar alimentação</p>
+        </div>
+      </div>
+      <div id="status3" class="status-bar warn" style="margin-top:16px;">Painel ENERGIZADO (13.800 V). Selecione o 1º passo seguro.</div>
+    </div>
+
+    <div id="check3" class="checkpoint hidden"></div>
+  </section>
+
+  <!-- MÓDULO 5 (NOVO): DIAGNÓSTICO DE CAUSA RAIZ (TIME-TRAVEL DEBUGGING) -->
+  <section id="mod4" class="card hidden">
+    <span class="badge mono">Módulo 5/6 • Diagnóstico de Causa Raiz (Time-Travel)</span>
+    <h2>Desafio: Rebobine o Gêmeo Digital para Achar a Causa Raiz</h2>
+    <p>Às <strong>14:32:00</strong>, o motor da esteira queimou por sobrecarga. Arraste a <strong>linha do tempo</strong> para trás para investigar os segundos anteriores em câmera lenta e clique no botão de diagnóstico no instante exato em que a anomalia começa.</p>
+
+    <div class="sim-box">
+      <canvas id="canvasTime" width="880" height="260"></canvas>
+      <div style="margin-top:14px;">
+        <div style="display:flex; justify-content:space-between; font-size:0.88rem; margin-bottom:6px;">
+          <span>⏪ Histórico Sincronizado (Historian + 3D)</span>
+          <span id="timeLabel" class="mono" style="color:var(--amber);">14:32:00 (FALHA FINAL)</span>
+        </div>
+        <input type="range" id="sliderTime" min="0" max="100" value="100" oninput="updateTimeTravel()" />
+      </div>
+      <div class="controls">
+        <button id="btnFlagCause" class="btn-amber" onclick="flagRootCause()">🎯 Marcar Causa Raiz Neste Instante</button>
+      </div>
+      <div id="status4" class="status-bar err">14:32:00 — Motor queimado! Volte a linha do tempo para descobrir o que causou o travamento.</div>
+    </div>
+
+    <div id="check4" class="checkpoint hidden"></div>
+  </section>
+
+  <!-- MÓDULO 6 (NOVO): VALIDAÇÃO DE LAYOUT FABRIL E FLUXO LOGÍSTICO (AGV) -->
+  <section id="mod5" class="card hidden">
+    <span class="badge mono">Módulo 6/6 • Validação de Layout Fabril e Logística</span>
+    <h2>Desafio: Corrija o Layout para Liberar a Rota do AGV</h2>
+    <p>Um robô logístico (AGV) precisa levar paletes do <strong>Estoque</strong> até a <strong>Montagem</strong>, mas está colidindo com uma <strong>Estante de Ferramentas</strong> mal posicionada. Mova a estante no layout virtual até liberar o corredor direto e otimizar a rota.</p>
+
+    <div class="sim-box">
+      <canvas id="canvasLayout" width="880" height="270"></canvas>
+      <div class="slider-group">
+        <div class="slider-item">
+          <label><span>Posição Vertical da Estante (Eixo Y)</span><span id="valRackY" class="mono">Centro (Corredor)</span></label>
+          <input type="range" id="sliderRackY" min="25" max="185" value="105" oninput="updateLayout()" />
+        </div>
+        <div class="slider-item" style="display:flex; align-items:flex-end;">
+          <button class="btn-primary" style="width:100%;" onclick="validateLayout()">✅ Validar Layout e Rodar AGV</button>
+        </div>
+      </div>
+      <div id="status5" class="status-bar err">COLISÃO DETECTADA: A estante bloqueia o corredor principal do AGV! Mova-a para fora da rota.</div>
+    </div>
+
+    <div id="check5" class="checkpoint hidden"></div>
+  </section>
+
+  <!-- TELA FINAL: RELATÓRIO DE ENGENHARIA -->
+  <section id="screenEnd" class="card hidden">
+    <span class="badge mono">Missão Concluída • Grupo 3</span>
+    <h1>🏆 Relatório de Engenharia — Impacto da RV e Simulação</h1>
+    <p>Você concluiu as 6 simulações práticas e os checkpoints técnicos. Veja o resultado da sua operação:</p>
+
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-lbl">Acertos nos Checkpoints</div>
+        <div class="metric-val mono" id="resScore">0/6</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-lbl">Redução no MTTR</div>
+        <div class="metric-val mono">-75%</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-lbl">Custo Real de Erros</div>
+        <div class="metric-val mono">R$ 0</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-lbl">Acidentes Evitados</div>
+        <div class="metric-val mono" id="resAccidents">0</div>
+      </div>
+    </div>
+
+    <div class="status-bar ok" style="margin-bottom:20px;">
+      <strong>Conclusão Técnica:</strong> Testar, diagnosticar e errar no ambiente virtual custa zero e salva vidas — garantindo que a indústria acerte de primeira no mundo físico.
+    </div>
+
+    <button class="btn-primary" onclick="location.reload()">🔄 Refazer Laboratório</button>
+  </section>
+</main>
+
+<script>
+  // ================== 6 CHECKPOINTS CONCEITUAIS (BASEADOS NA APRESENTAÇÃO) ==================
+  const CHECKPOINTS = [
+    {
+      q: "Checkpoint 1: Na arquitetura que você acabou de usar, quais protocolos industriais enviam os dados dos sensores/CLPs para atualizar o Gêmeo Digital em tempo real?",
+      options: [
+        "OPC UA e MQTT, que transportam telemetria estruturada e leve para o motor 3D.",
+        "Apenas planilhas Excel enviadas por e-mail no final do turno.",
+        "Bluetooth de áudio conectado diretamente no rolamento do motor."
+      ],
+      correct: 0,
+      explain: "Exato! OPC UA e MQTT conectam o chão de fábrica ao Gêmeo Digital, permitindo mapas de calor, visão Raio-X e redução drástica do MTTR."
+    },
+    {
+      q: "Checkpoint 2: Qual técnica permite rodar meses de produção em poucos minutos para descobrir gargalos e validar o fluxo produtivo antes de investir?",
+      options: [
+        "Manutenção corretiva após a quebra da esteira.",
+        "Simulação a Eventos Discretos (DES) integrada à visualização 3D.",
+        "Troca aleatória de máquinas de lugar no fim de semana."
+      ],
+      correct: 1,
+      explain: "Correto! A Simulação a Eventos Discretos modela tempos de ciclo, rotas e falhas para eliminar gargalos e desperdícios (Lean) sem custo físico."
+    },
+    {
+      q: "Checkpoint 3: Qual é o principal objetivo do DFMA (Design for Manufacturing and Assembly) combinado à validação ergonômica em RV?",
+      options: [
+        "Tornar o produto mais complexo para dificultar a manutenção.",
+        "Projetar peças fáceis de fabricar/montar e seguras (NR-17) antes de criar protótipos físicos caros.",
+        "Substituir todos os engenheiros por óculos de realidade virtual."
+      ],
+      correct: 1,
+      explain: "Perfeito! O DFMA em RV une equipes para validar alcance, ferramentas e postura antes da fabricação, eliminando retrabalho e protótipos físicos."
+    },
+    {
+      q: "Checkpoint 4: Por que indústrias de alto risco (subestações, metalurgia, pontes rolantes) adotam simuladores em RV para treinamento?",
+      options: [
+        "Porque permitem treinar emergências e bloqueios (LOTO/NR-10/NR-12) com risco zero e sem parar a máquina real.",
+        "Porque os operadores não precisam mais seguir normas de segurança na fábrica.",
+        "Apenas para deixar o treinamento mais parecido com um videogame."
+      ],
+      correct: 0,
+      explain: "Isso mesmo! A RV acelera a curva de aprendizado, avalia tempo de reação e permite errar em cenários críticos sem risco de vida ou quebra de equipamentos."
+    },
+    {
+      q: "Checkpoint 5: Qual é a grande vantagem do 'Time-Travel Debugging' (rebobinamento de eventos) no diagnóstico de sistemas complexos?",
+      options: [
+        "Permite apagar o histórico de falhas do CLP para evitar relatórios.",
+        "Mostra a causa raiz real da falha em câmera lenta, evitando trocar apenas a peça que quebrou por consequência.",
+        "Aumenta a velocidade do motor automaticamente quando ele trava."
+      ],
+      correct: 1,
+      explain: "Exato! Sem o histórico sincronizado, a equipe trocaria só o motor queimado e o cilindro travado causaria uma nova parada horas depois."
+    },
+    {
+      q: "Checkpoint 6: Ao validar o layout fabril e rotas de AGVs/empilhadeiras em ambiente virtual antes da instalação física, qual princípio do Lean Manufacturing é atendido?",
+      options: [
+        "Eliminação de desperdícios de transporte, movimentação desnecessária e riscos de colisão no chão de fábrica.",
+        "Aumento intencional do estoque intermediário (WIP) nos corredores.",
+        "Eliminação total da necessidade de manutenção preventiva."
+      ],
+      correct: 0,
+      explain: "Perfeito! Validar o layout em RV/simulação garante corredores seguros, rotas mais curtas e maior eficiência logística (OEE) desde o primeiro dia."
+    }
+  ];
+
+  const TOTAL_MODS = 6;
+  let currentMod = -1;
+  let score = 0;
+  let accidentsAvoided = 0;
+
+  function startLab() {
+    document.getElementById("screenIntro").classList.add("hidden");
+    showModule(0);
+  }
+
+  function showModule(idx) {
+    for (let i = 0; i < TOTAL_MODS; i++) {
+      document.getElementById("mod" + i).classList.add("hidden");
+      const dot = document.getElementById("dot" + i);
+      dot.classList.remove("active");
+      if (i < idx) dot.classList.add("done");
+    }
+    if (idx >= TOTAL_MODS) {
+      document.getElementById("stepText").textContent = "CONCLUÍDO";
+      document.getElementById("screenEnd").classList.remove("hidden");
+      document.getElementById("resScore").textContent = `${score}/${TOTAL_MODS}`;
+      document.getElementById("resAccidents").textContent = accidentsAvoided;
+      return;
+    }
+    currentMod = idx;
+    document.getElementById("stepText").textContent = `MÓDULO ${idx + 1}/${TOTAL_MODS}`;
+    document.getElementById("dot" + idx).classList.add("active");
+    document.getElementById("mod" + idx).classList.remove("hidden");
+
+    if (idx === 0) startMotorSim();
+    if (idx === 1) startFactorySim();
+    if (idx === 2) updateErgo();
+    if (idx === 4) updateTimeTravel();
+    if (idx === 5) startLayoutSim();
+  }
+
+  function unlockCheckpoint(modIdx) {
+    const box = document.getElementById("check" + modIdx);
+    if (!box.classList.contains("hidden")) return;
+    box.classList.remove("hidden");
+    const cp = CHECKPOINTS[modIdx];
+    box.innerHTML = `
+      <h3 style="color:var(--amber); margin-bottom:8px;">🧠 ${cp.q}</h3>
+      <div class="q-options">
+        ${cp.options.map((opt, i) => `
+          <button class="q-opt" id="cp${modIdx}_${i}" onclick="answerCheckpoint(${modIdx}, ${i})">${opt}</button>
+        `).join("")}
+      </div>
+      <div id="cpFb${modIdx}" class="hidden" style="margin-top:12px;"></div>
+    `;
+  }
+
+  function answerCheckpoint(modIdx, choice) {
+    const cp = CHECKPOINTS[modIdx];
+    const buttons = document.querySelectorAll(`#check${modIdx} .q-opt`);
+    buttons.forEach((b, i) => {
+      b.disabled = true;
+      if (i === cp.correct) b.classList.add("correct");
+      else if (i === choice) b.classList.add("wrong");
+    });
+
+    const isRight = choice === cp.correct;
+    if (isRight) score++;
+    const fb = document.getElementById("cpFb" + modIdx);
+    fb.classList.remove("hidden");
+    fb.innerHTML = `
+      <div class="status-bar ${isRight ? 'ok' : 'err'}" style="margin-bottom:12px;">
+        <strong>${isRight ? '✅ Correto!' : '❌ Quase lá!'}</strong> ${cp.explain}
+      </div>
+      <button class="btn-success" onclick="showModule(${modIdx + 1})">
+        ${modIdx < TOTAL_MODS - 1 ? 'Avançar para o Próximo Módulo →' : 'Ver Relatório Final 🏆'}
+      </button>
+    `;
+  }
+
+  // ================== MÓDULO 1: MOTOR-REDUTOR (CANVAS) ==================
+  let xrayOn = false;
+  let motorSolved = false;
+  let motorAngle = 0;
+  let motorAnimId = null;
+  const FAULT_POS = { x: 565, y: 145 };
+
+  function toggleXray() {
+    xrayOn = !xrayOn;
+    document.getElementById("btnXray").textContent = xrayOn
+      ? "👁️ Voltar ao Modo Tradicional (Fechado)"
+      : "🔍 Ativar Gêmeo Digital (Raio-X + Heatmap)";
+    if (xrayOn && !motorSolved) {
+      document.getElementById("motorTele").textContent = "OPC UA: Rolamento_Saída = 94°C | Vibração = 14.2 mm/s";
+      document.getElementById("status0").className = "status-bar warn";
+      document.getElementById("status0").textContent = "Gêmeo Digital Ativo! Clique diretamente no rolamento vermelho pulsante para isolar a falha.";
+    }
+  }
+
+  function startMotorSim() {
+    const canvas = document.getElementById("canvasMotor");
+    const ctx = canvas.getContext("2d");
+
+    canvas.onclick = (e) => {
+      if (!xrayOn || motorSolved) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+      const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+      if (Math.hypot(x - FAULT_POS.x, y - FAULT_POS.y) <= 42) {
+        motorSolved = true;
+        document.getElementById("status0").className = "status-bar ok";
+        document.getElementById("status0").textContent = "✅ FALHA ISOLADA EM SEGUNDOS: Rolamento traseiro do eixo de saída (Código: SKF-6208). Ordem de manutenção gerada sem desmontar a máquina às cegas!";
+        unlockCheckpoint(0);
+      }
+    };
+
+    function drawGear(cx, cy, r, teeth, angle, color) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      ctx.fillStyle = color;
+      ctx.strokeStyle = "#00e5ff";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let i = 0; i < teeth * 2; i++) {
+        const rad = i % 2 === 0 ? r : r - 7;
+        const a = (i * Math.PI) / teeth;
+        ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.35, 0, Math.PI * 2);
+      ctx.fillStyle = "#060a10";
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function loop() {
+      if (currentMod !== 0) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      motorAngle += 0.035;
+
+      ctx.fillStyle = "#3a4f66";
+      ctx.fillRect(100, 135, 160, 20);
+      ctx.fillRect(580, 135, 180, 20);
+
+      ctx.fillStyle = xrayOn ? "rgba(25, 45, 70, 0.35)" : "#1f2e40";
+      ctx.strokeStyle = xrayOn ? "#00e5ff" : "#4b627d";
+      ctx.lineWidth = 2;
+      ctx.fillRect(140, 80, 160, 130);
+      ctx.strokeRect(140, 80, 160, 130);
+
+      ctx.fillStyle = xrayOn ? "rgba(18, 35, 58, 0.25)" : "#24354a";
+      ctx.fillRect(300, 60, 320, 170);
+      ctx.strokeRect(300, 60, 320, 170);
+
+      if (!xrayOn) {
+        ctx.fillStyle = "#8aa0b8";
+        ctx.font = "bold 16px Consolas";
+        ctx.fillText("MOTOR ELÉTRICO", 155, 150);
+        ctx.fillText("REDUTOR BLINDADO (FECHADO)", 340, 150);
+        ctx.fillStyle = "#ff335c";
+        ctx.font = "13px Consolas";
+        ctx.fillText("⚠ ALARME: VIBRAÇÃO ALTA | TEMP: 94°C (LOCAL DESCONHECIDO)", 230, 258);
+      } else {
+        drawGear(375, 145, 46, 12, motorAngle, "rgba(0, 229, 255, 0.25)");
+        drawGear(468, 145, 52, 14, -motorAngle * 0.85, "rgba(0, 230, 118, 0.25)");
+
+        const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 160);
+        const grad = ctx.createRadialGradient(FAULT_POS.x, FAULT_POS.y, 4, FAULT_POS.x, FAULT_POS.y, 44);
+        if (motorSolved) {
+          grad.addColorStop(0, "rgba(0, 230, 118, 0.95)");
+          grad.addColorStop(1, "rgba(0, 230, 118, 0)");
+        } else {
+          grad.addColorStop(0, `rgba(255, 51, 92, ${0.7 + pulse * 0.3})`);
+          grad.addColorStop(0.6, "rgba(255, 179, 0, 0.45)");
+          grad.addColorStop(1, "rgba(255, 51, 92, 0)");
+        }
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(FAULT_POS.x, FAULT_POS.y, 44, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = motorSolved ? "#00e676" : "#ff335c";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(FAULT_POS.x, FAULT_POS.y, 18, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = motorSolved ? "#00e676" : "#ffb300";
+        ctx.font = "bold 13px Consolas";
+        ctx.fillText(motorSolved ? "✔ ROLAMENTO ISOLADO" : "🔥 94°C — CLIQUE AQUI", FAULT_POS.x - 65, FAULT_POS.y - 45);
+      }
+
+      motorAnimId = requestAnimationFrame(loop);
+    }
+    cancelAnimationFrame(motorAnimId);
+    loop();
+  }
+
+  // ================== MÓDULO 2: SIMULAÇÃO DE PROCESSO PRODUTIVO ==================
+  let factoryFixed = false;
+  let beltSpeed = 1.6;
+  let pieces = [];
+  let factoryAnimId = null;
+
+  function applyFactoryFix(type) {
+    const st = document.getElementById("status1");
+    if (type === "speed") {
+      beltSpeed = 2.8;
+      st.className = "status-bar err";
+      st.textContent = "❌ PIOROU! Acelerar a esteira só fez as peças empilharem mais rápido antes da Solda. Ainda bem que testamos na simulação!";
+    } else if (type === "paint") {
+      st.className = "status-bar warn";
+      st.textContent = "⚠ SEM EFEITO! A Pintura já estava ociosa esperando peças da Solda. Você economizou R$ 40k evitando essa compra errada.";
+    } else if (type === "weld") {
+      factoryFixed = true;
+      beltSpeed = 2.2;
+      st.className = "status-bar ok";
+      st.textContent = "✅ GARGALO ELIMINADO! Com +1 Robô na Solda, o fluxo estabilizou e a produção subiu 65% sem acúmulo de WIP.";
+      unlockCheckpoint(1);
+    }
+  }
+
+  function startFactorySim() {
+    const canvas = document.getElementById("canvasFactory");
+    const ctx = canvas.getContext("2d");
+    pieces = [];
+    for (let i = 0; i < 9; i++) pieces.push({ x: 40 + i * 35 });
+
+    function loop() {
+      if (currentMod !== 1) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "#162235";
+      ctx.fillRect(30, 125, 820, 34);
+      ctx.strokeStyle = "#2b4263";
+      ctx.strokeRect(30, 125, 820, 34);
+
+      const stations = [
+        { x: 140, name: "CORTE", sub: "1.2s/pç", color: "#00e5ff" },
+        { x: 410, name: factoryFixed ? "SOLDA (2 ROBÔS)" : "SOLDA (GARGALO)", sub: factoryFixed ? "1.3s/pç" : "4.5s/pç", color: factoryFixed ? "#00e676" : "#ff335c" },
+        { x: 690, name: "PINTURA", sub: "1.4s/pç", color: "#00e5ff" }
+      ];
+
+      stations.forEach(s => {
+        ctx.fillStyle = "#0f1724";
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(s.x - 60, 45, 120, 65);
+        ctx.strokeRect(s.x - 60, 45, 120, 65);
+        ctx.fillStyle = s.color;
+        ctx.font = "bold 13px Consolas";
+        ctx.textAlign = "center";
+        ctx.fillText(s.name, s.x, 73);
+        ctx.fillStyle = "#8aa0b8";
+        ctx.font = "12px Consolas";
+        ctx.fillText(s.sub, s.x, 94);
+      });
+      ctx.textAlign = "left";
+
+      pieces.forEach(p => {
+        let speed = beltSpeed;
+        if (!factoryFixed && p.x > 260 && p.x < 410) speed = 0.35;
+        p.x += speed;
+        if (p.x > 840) p.x = 30;
+        ctx.fillStyle = (!factoryFixed && p.x > 260 && p.x < 410) ? "#ff335c" : "#00e676";
+        ctx.fillRect(p.x, 132, 18, 20);
+      });
+
+      ctx.fillStyle = factoryFixed ? "#00e676" : "#ffb300";
+      ctx.font = "bold 14px Consolas";
+      ctx.fillText(factoryFixed ? "FLUXO BALANCEADO • OEE: 91%" : "⚠ FILA DE WIP ACUMULADA NA SOLDA • OEE: 48%", 35, 225);
+
+      factoryAnimId = requestAnimationFrame(loop);
+    }
+    cancelAnimationFrame(factoryAnimId);
+    loop();
+  }
+
+  // ================== MÓDULO 3: ERGONOMIA & DFMA ==================
+  function updateErgo() {
+    const h = parseInt(document.getElementById("sliderHeight").value);
+    const d = parseInt(document.getElementById("sliderDist").value);
+    document.getElementById("valHeight").textContent = h + " cm";
+    document.getElementById("valDist").textContent = d + " cm";
+
+    const goodH = h >= 85 && h <= 105;
+    const goodD = d >= 30 && d <= 50;
+    const ok = goodH && goodD;
+
+    const canvas = document.getElementById("canvasErgo");
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.strokeStyle = "#2b4263";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(40, 245); ctx.lineTo(840, 245); ctx.stroke();
+
+    const hipX = 320, hipY = 165;
+    const bend = !goodH ? (h < 85 ? 24 : -10) : 4;
+    const shoulderX = hipX + bend;
+    const shoulderY = 105;
+
+    const benchX = hipX + 60 + (d * 2.2);
+    const benchY = 245 - (h * 1.15);
+
+    ctx.fillStyle = "#1f2e40";
+    ctx.strokeStyle = ok ? "#00e676" : "#00e5ff";
+    ctx.fillRect(benchX, benchY, 90, 245 - benchY);
+    ctx.strokeRect(benchX, benchY, 90, 245 - benchY);
+
+    const targetX = benchX + 12, targetY = benchY + 12;
+    ctx.fillStyle = "#ffb300";
+    ctx.beginPath(); ctx.arc(targetX, targetY, 7, 0, Math.PI * 2); ctx.fill();
+
+    const colColor = ok ? "#00e676" : (!goodH ? "#ff335c" : "#ffb300");
+    const armColor = ok ? "#00e676" : (!goodD ? "#ff335c" : "#ffb300");
+
+    ctx.lineWidth = 6;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#8aa0b8";
+    ctx.beginPath(); ctx.moveTo(hipX, hipY); ctx.lineTo(hipX - 15, 245); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(hipX, hipY); ctx.lineTo(hipX + 15, 245); ctx.stroke();
+    ctx.strokeStyle = colColor;
+    ctx.beginPath(); ctx.moveTo(hipX, hipY); ctx.lineTo(shoulderX, shoulderY); ctx.stroke();
+    ctx.fillStyle = colColor;
+    ctx.beginPath(); ctx.arc(shoulderX + 4, shoulderY - 20, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = armColor;
+    ctx.beginPath(); ctx.moveTo(shoulderX, shoulderY + 5); ctx.lineTo(targetX, targetY); ctx.stroke();
+
+    ctx.fillStyle = ok ? "#00e676" : "#ff335c";
+    ctx.font = "bold 14px Consolas";
+    ctx.fillText(ok ? "✔ POSTURA VALIDADA (NR-17 OK)" : "⚠ SOBRECARGA LOMBAR / ALCANCE EXCESSIVO", 45, 38);
+
+    const st = document.getElementById("status2");
+    if (ok) {
+      st.className = "status-bar ok";
+      st.textContent = "✅ PROJETO VALIDADO EM RV! Altura (85–105 cm) e alcance (30–50 cm) dentro da NR-17. Pronto para fabricar sem retrabalho.";
+      unlockCheckpoint(2);
+    } else {
+      st.className = "status-bar err";
+      st.textContent = "RISCO ERGONÔMICO: Ajuste a altura da bancada (entre 85 e 105 cm) e aproxime o painel (entre 30 e 50 cm) até ficar verde.";
+    }
+  }
+
+  // ================== MÓDULO 4: TREINAMENTO LOTO (ALTO RISCO) ==================
+  const LOTO_ORDER = ["switch", "lock", "meter", "open"];
+  let lotoStep = 0;
+
+  function clickLoto(action) {
+    if (lotoStep >= LOTO_ORDER.length) return;
+    const st = document.getElementById("status3");
+    const box = document.getElementById("lotoBox");
+
+    if (action === LOTO_ORDER[lotoStep]) {
+      document.getElementById("loto-" + action).classList.add("done");
+      lotoStep++;
+      const msgs = [
+        "1/4 ✔ Chave geral desligada! Agora bloqueie para ninguém religar por engano.",
+        "2/4 ✔ Cadeado LOTO aplicado! Antes de abrir, confirme se não há energia residual.",
+        "3/4 ✔ Tensão zerada (0V confirmados)! Agora é seguro abrir o painel.",
+        "✅ PROCEDIMENTO LOTO CONCLUÍDO COM 100% DE SEGURANÇA (NR-10)!"
+      ];
+      st.className = lotoStep === 4 ? "status-bar ok" : "status-bar warn";
+      st.textContent = msgs[lotoStep - 1];
+      if (lotoStep === 4) unlockCheckpoint(3);
+    } else {
+      accidentsAvoided++;
+      box.classList.remove("flash-danger");
+      void box.offsetWidth;
+      box.classList.add("flash-danger");
+      st.className = "status-bar err";
+      st.textContent = "⚡ ARCO ELÉTRICO VIRTUAL! Ordem incorreta — no mundo real seria um acidente grave. Graças à RV, custo real = R$ 0. Tente novamente!";
+    }
+  }
+
+  // ================== MÓDULO 5 (NOVO): TIME-TRAVEL DEBUGGING ==================
+  let timeSolved = false;
+
+  function updateTimeTravel() {
+    const t = parseInt(document.getElementById("sliderTime").value); // 0..100 -> 14:31:40..14:32:00
+    const sec = Math.floor(40 + (t / 100) * 20);
+    const timeStr = sec === 60 ? "14:32:00" : `14:31:${sec}`;
+    const label = document.getElementById("timeLabel");
+
+    const canvas = document.getElementById("canvasTime");
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Esteira
+    ctx.fillStyle = "#162235";
+    ctx.fillRect(60, 155, 760, 28);
+    ctx.strokeStyle = "#2b4263";
+    ctx.strokeRect(60, 155, 760, 28);
+
+    // Motor na direita
+    const motorBurned = t >= 88;
+    ctx.fillStyle = motorBurned ? "rgba(255, 51, 92, 0.3)" : "#1f2e40";
+    ctx.strokeStyle = motorBurned ? "#ff335c" : "#00e5ff";
+    ctx.lineWidth = 2.5;
+    ctx.fillRect(720, 115, 100, 80);
+    ctx.strokeRect(720, 115, 100, 80);
+    ctx.fillStyle = motorBurned ? "#ff335c" : "#e6f0fa";
+    ctx.font = "bold 13px Consolas";
+    ctx.fillText(motorBurned ? "🔥 MOTOR" : "MOTOR OK", 734, 152);
+    ctx.font = "11px Consolas";
+    ctx.fillText(motorBurned ? "SOBRECARGA" : "12.4 A", 738, 172);
+
+    // Cilindro Pneumático no meio (trava entre t=40 e t=65)
+    const cylJammed = t >= 40 && t <= 65;
+    const pistonExtend = t < 40 ? 20 : (t <= 65 ? 72 : 55);
+    ctx.fillStyle = "#24354a";
+    ctx.strokeStyle = cylJammed ? "#ffb300" : "#00e5ff";
+    ctx.fillRect(380, 35, 60, 50);
+    ctx.strokeRect(380, 35, 60, 50);
+    // Haste do pistão
+    ctx.fillStyle = cylJammed ? "#ffb300" : "#8aa0b8";
+    ctx.fillRect(404, 85, 12, pistonExtend);
+    ctx.fillRect(388, 85 + pistonExtend, 44, 10);
+
+    // Caixa na esteira
+    const boxX = Math.min(360, 80 + t * 5.2);
+    ctx.fillStyle = (t >= 50) ? "#ff335c" : "#00e676";
+    ctx.fillRect(boxX, 125, 42, 30);
+
+    // Textos de telemetria
+    ctx.font = "bold 14px Consolas";
+    if (t < 40) {
+      label.textContent = `${timeStr} (OPERAÇÃO NORMAL)`;
+      label.style.color = "var(--green)";
+      ctx.fillStyle = "#00e676";
+      ctx.fillText("STATUS: Tudo normal. Cilindro recuado e corrente estável.", 60, 225);
+    } else if (cylJammed) {
+      label.textContent = `${timeStr} (ANOMALIA NO CILINDRO!)`;
+      label.style.color = "var(--amber)";
+      ctx.fillStyle = "#ffb300";
+      ctx.fillText("⚠ EVENTO DETECTADO: Cilindro pneumático atrasou o recuo e bloqueou a caixa!", 60, 225);
+    } else {
+      label.textContent = `${timeStr} (CONSEQUÊNCIA: MOTOR TRAVADO)`;
+      label.style.color = "var(--red)";
+      ctx.fillStyle = "#ff335c";
+      ctx.fillText("🚨 CONSEQUÊNCIA: Caixa presa gerou pico de 42A e queimou o motor.", 60, 225);
+    }
+  }
+
+  function flagRootCause() {
+    if (timeSolved) return;
+    const t = parseInt(document.getElementById("sliderTime").value);
+    const st = document.getElementById("status4");
+    if (t >= 40 && t <= 65) {
+      timeSolved = true;
+      st.className = "status-bar ok";
+      st.textContent = "✅ CAUSA RAIZ IDENTIFICADA! O cilindro pneumático atrasou o recuo em 14:31:48–14:31:53, travando a caixa e queimando o motor por consequência.";
+      unlockCheckpoint(4);
+    } else if (t < 40) {
+      st.className = "status-bar warn";
+      st.textContent = "⏳ Muito cedo! Nesse instante a linha ainda operava normalmente. Avance um pouco a linha do tempo.";
+    } else {
+      st.className = "status-bar err";
+      st.textContent = "❌ Isso já é a consequência (motor queimando)! Volte um pouco mais a fita para achar o momento exato em que o cilindro trava.";
+    }
+  }
+
+  // ================== MÓDULO 6 (NOVO): VALIDAÇÃO DE LAYOUT & ROTA AGV ==================
+  let layoutAnimId = null;
+  let agvX = 110;
+  let layoutSolved = false;
+
+  function updateLayout() {
+    const y = parseInt(document.getElementById("sliderRackY").value);
+    const lbl = document.getElementById("valRackY");
+    if (y >= 70 && y <= 145) lbl.textContent = "Bloqueando Corredor!";
+    else lbl.textContent = "Corredor Livre ✔";
+  }
+
+  function validateLayout() {
+    const y = parseInt(document.getElementById("sliderRackY").value);
+    const st = document.getElementById("status5");
+    if (y < 70 || y > 145) {
+      layoutSolved = true;
+      st.className = "status-bar ok";
+      st.textContent = "✅ LAYOUT VALIDADO! Rota do AGV livre de colisões, tempo de ciclo logístico reduzido em 38%. Pronto para implantar no chão de fábrica.";
+      unlockCheckpoint(5);
+    } else {
+      st.className = "status-bar err";
+      st.textContent = "❌ A estante ainda está no caminho do AGV! Arraste o slider totalmente para cima ou para baixo para liberar o corredor.";
+    }
+  }
+
+  function startLayoutSim() {
+    const canvas = document.getElementById("canvasLayout");
+    const ctx = canvas.getContext("2d");
+
+    function loop() {
+      if (currentMod !== 5) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const rackY = parseInt(document.getElementById("sliderRackY").value);
+      const blocked = rackY >= 70 && rackY <= 145;
+
+      // Grade do galpão
+      ctx.strokeStyle = "#111c2b";
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < canvas.width; gx += 40) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, canvas.height); ctx.stroke();
+      }
+
+      // Zona de Estoque (esquerda) e Montagem (direita)
+      ctx.fillStyle = "#122136";
+      ctx.strokeStyle = "#00e5ff";
+      ctx.lineWidth = 2;
+      ctx.fillRect(25, 85, 95, 100);
+      ctx.strokeRect(25, 85, 95, 100);
+      ctx.fillStyle = "#00e5ff";
+      ctx.font = "bold 12px Consolas";
+      ctx.fillText("ESTOQUE", 45, 140);
+
+      ctx.fillStyle = "#122136";
+      ctx.strokeStyle = "#00e676";
+      ctx.fillRect(760, 85, 95, 100);
+      ctx.strokeRect(760, 85, 95, 100);
+      ctx.fillStyle = "#00e676";
+      ctx.fillText("MONTAGEM", 775, 140);
+
+      // Linha de rota do AGV
+      ctx.setLineDash([8, 6]);
+      ctx.strokeStyle = blocked ? "#ff335c" : "#00e676";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(120, 135);
+      ctx.lineTo(760, 135);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Estante móvel (obstáculo)
+      ctx.fillStyle = blocked ? "rgba(255, 51, 92, 0.25)" : "rgba(0, 230, 118, 0.2)";
+      ctx.strokeStyle = blocked ? "#ff335c" : "#00e676";
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(410, rackY, 90, 55);
+      ctx.strokeRect(410, rackY, 90, 55);
+      ctx.fillStyle = "#e6f0fa";
+      ctx.font = "bold 11px Consolas";
+      ctx.fillText("ESTANTE", 430, rackY + 32);
+
+      // Robô AGV se movendo
+      if (blocked && agvX >= 365 && agvX <= 415) {
+        agvX = 365; // Para antes de bater
+      } else {
+        agvX += 2.6;
+        if (agvX > 720) agvX = 125;
+      }
+
+      ctx.fillStyle = blocked && agvX === 365 ? "#ff335c" : "#ffb300";
+      ctx.fillRect(agvX, 118, 40, 34);
+      ctx.fillStyle = "#060a10";
+      ctx.font = "bold 11px Consolas";
+      ctx.fillText("AGV", agvX + 9, 139);
+
+      // Status na tela
+      ctx.fillStyle = blocked ? "#ff335c" : "#00e676";
+      ctx.font = "bold 13px Consolas";
+      ctx.fillText(blocked ? "⚠ SENSOR LIDAR: OBSTÁCULO NA ROTA!" : "✔ CORREDOR LIVRE • FLUXO LOGÍSTICO OTIMIZADO", 30, 250);
+
+      layoutAnimId = requestAnimationFrame(loop);
+    }
+    cancelAnimationFrame(layoutAnimId);
+    loop();
+  }
+</script>
+</body>
+</html>
